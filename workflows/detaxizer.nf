@@ -3,6 +3,7 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+include { CAT_FASTQ                                                 } from '../modules/nf-core/cat/fastq/main'
 include { FASTQC                                                    } from '../modules/nf-core/fastqc/main'
 include { MULTIQC                                                   } from '../modules/nf-core/multiqc/main'
 include { paramsSummaryMap                                          } from 'plugin/nf-schema'
@@ -97,7 +98,22 @@ workflow DETAXIZER {
             return [meta + [ id: "${meta.id}_longReads", single_end: true, long_reads: true, amount_of_files: 1 ], long_reads_fastq_1 ]
     }
 
-    ch_short_long = ch_short.mix(ch_long)
+    // Rows sharing a sample name arrive here with identical meta
+    ch_runs = ch_short.mix(ch_long)
+        .groupTuple()
+        .branch { meta, reads ->
+            single: reads.size() == 1
+                return [ meta, reads[0] ]
+            multiple: true
+                return [ meta, reads.flatten() ]
+        }
+
+    //
+    // MODULE: Concatenate FastQ files of the same sample
+    //
+    CAT_FASTQ ( ch_runs.multiple )
+
+    ch_short_long = CAT_FASTQ.out.reads.mix(ch_runs.single)
 
     //
     // MODULE: Rename Fastq headers
