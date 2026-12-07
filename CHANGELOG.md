@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
+- [PR #126](https://github.com/nf-core/detaxizer/pull/126) - Concatenate the FastQ files of samplesheet rows that share a sample name (by @erikrikarddaniel)
+
 ### `Changed`
 
 - [PR #120](https://github.com/nf-core/detaxizer/pull/120) - Bmp version to 1.5.0dev (by @d4straub)
 
 ### `Fixed`
+
+- [PR #126](https://github.com/nf-core/detaxizer/pull/126) - Fix the file name collision in `SUMMARIZER` when sample names are repeated (by @erikrikarddaniel)
 
 ### `Dependencies`
 

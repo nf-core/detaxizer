@@ -110,8 +110,11 @@ workflow PIPELINE_INITIALISATION {
     // Create channel from input file provided through params.input
     //
 
+    def rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
+    validateShortReadLayout(rows)
+
     channel
-        .fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
+        .fromList(rows)
         .set { ch_samplesheet }
 
     emit:
@@ -168,6 +171,20 @@ workflow PIPELINE_COMPLETION {
     FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+//
+// Paired-end and single-end short reads of one sample cannot be concatenated
+//
+def validateShortReadLayout(rows) {
+    def mixed = rows
+        .findAll { row -> row[1] }
+        .groupBy { row -> row[0].id }
+        .findAll { _id, sample_rows -> sample_rows.collect { row -> row[2] ? 'paired' : 'single' }.unique().size() > 1 }
+        .keySet()
+    if (mixed) {
+        error("Samples with both paired-end and single-end short reads: ${mixed.join(', ')}. Give each layout its own sample name.")
+    }
+}
+
 //
 // Check and validate pipeline parameters
 //

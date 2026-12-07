@@ -1,0 +1,56 @@
+nextflow_pipeline {
+
+    name "Test merging of runs"
+    script "../main.nf"
+    tag "pipeline"
+    profile "test"
+
+    test("rows sharing a sample name are concatenated") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                input = "$projectDir/tests/samplesheet_merge_runs.csv"
+                classification_kraken2 = false
+            }
+        }
+
+        then {
+            def reads = { name -> path("$outputDir/filter/filtered/${name}_filtered.fastq.gz").linesGzip.size().intdiv(4) }
+            def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            assert workflow.success
+            assertAll(
+                // One concatenation each for short paired, short single and long reads
+                { assert workflow.trace.tasks().findAll { task -> task.name.contains('CAT_FASTQ') }.size() == 3 },
+                // Each count equals the sum for the two files run as separate samples
+                { assert reads('merged_paired_R1') == 74993 },
+                { assert reads('merged_paired_R2') == 74993 },
+                { assert reads('merged_single') == 74993 },
+                { assert reads('merged_paired_longReads') == 50075 },
+                { assert path("$outputDir/downstream_samplesheets/mag-pe.csv").readLines().size() == 2 },
+                { assert snapshot(
+                    removeNextflowVersion("$outputDir/pipeline_info/nf_core_detaxizer_software_mqc_versions.yml"),
+                    stable_path,
+                    path("$outputDir/summary/summary.tsv").readLines().sort()
+                ).match() }
+            )
+        }
+    }
+
+    test("a sample with both paired-end and single-end short reads stops the run") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                input = "$projectDir/tests/samplesheet_mixed_layout.csv"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains('both paired-end and single-end short reads: mixed') } }
+            )
+        }
+    }
+}
